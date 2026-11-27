@@ -1,16 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIpFromHeaders } from "@/server/client-ip";
 import { allowList, allowed } from "@/server/ip-allow";
+import { buildNonceCsp, cspNonceMode, generateNonce } from "@/server/security/csp";
 
 const clientIp = (request: NextRequest) => clientIpFromHeaders(request.headers) ?? "";
 
 const isLoopback = (ip: string) => ip === "" || ip === "::1" || ip === "127.0.0.1";
 
-export function proxy(request: NextRequest) {
+/** Admin pages and the staff sign-in and admin APIs: only the allowed addresses see them (a plain "not found" for everyone else). */
+const GATED_PATH = /^\/admin(\/|$)|^\/api\/v1\/admin(\/|$)|^\/api\/admin(\/|$)|^\/api\/auth\/(login|logout)$|^\/api\/auth\/(setup|password-reset)(\/|$)/;
+
+function adminGate(request: NextRequest): NextResponse | null {
   const rules = allowList();
   const ip = clientIp(request);
   // Working on your own computer (development) never needs the list.
-  if (!rules.length || allowed(ip, rules) || (process.env.NODE_ENV !== "production" && isLoopback(ip))) return NextResponse.next();
+  if (!rules.length || allowed(ip, rules) || (process.env.NODE_ENV !== "production" && isLoopback(ip))) return null;
   const path = request.nextUrl.pathname;
   if (path.startsWith("/api/")) return NextResponse.json({ error: "Not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   return new NextResponse(
@@ -19,6 +23,28 @@ export function proxy(request: NextRequest) {
   );
 }
 
+export function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (GATED_PATH.test(path)) {
+    const blocked = adminGate(request);
+    if (blocked) return blocked;
+  }
+  // Report-only nonce policy (CSP_NONCE_MODE=report-only): it never blocks anything. The nonce goes in the request headers so Next.js stamps it on its own scripts.
+  if (!cspNonceMode() || path.startsWith("/api/")) return NextResponse.next();
+  const nonce = generateNonce();
+  const policy = buildNonceCsp(nonce, { development: process.env.NODE_ENV === "development" });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy-Report-Only", policy);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy-Report-Only", policy);
+  return response;
+}
+
 export const config = {
-  matcher: ["/admin/:path*", "/api/v1/admin/:path*", "/api/admin/:path*", "/api/auth/login", "/api/auth/logout", "/api/auth/setup/:path*", "/api/auth/password-reset/:path*"],
+  matcher: [
+    "/admin/:path*", "/api/v1/admin/:path*", "/api/admin/:path*", "/api/auth/login", "/api/auth/logout", "/api/auth/setup/:path*", "/api/auth/password-reset/:path*",
+    // Pages, for the report-only nonce policy. Not prefetches, not static files, not the API.
+    { source: "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)", missing: [{ type: "header", key: "next-router-prefetch" }, { type: "header", key: "purpose", value: "prefetch" }] },
+  ],
 };

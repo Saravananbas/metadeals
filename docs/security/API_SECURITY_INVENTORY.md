@@ -1,6 +1,6 @@
 # API security inventory
 
-Generated from the source by `node scripts/security/route-inventory.mjs` (do not edit by hand). 138 route files, 193 method handlers.
+Generated from the source by `node scripts/security/route-inventory.mjs` (do not edit by hand). 139 route files, 194 method handlers.
 `npm test` runs `tests/route-security.test.ts`, which fails when a route is added without being classified, a write has no origin check, or an anonymous call to a protected route does not answer 401/403.
 
 ## How to read it
@@ -9,8 +9,8 @@ Generated from the source by `node scripts/security/route-inventory.mjs` (do not
 - **Rate limit** = the route or a helper it calls limits requests (a per-address or per-account counter). Login, password and lockout limits live in the services (`src/server/auth`, `src/server/customer/service.ts`).
 
 ## Summary
-Access: Staff session (role/permission checked in the handler) 49; Public 35; Operator secret header 3; Provider signature 1; Public, member optional 9; Signed-in member (cookie or app token) 87; Public, member optional 7; Community moderator 2.
-Writes without an origin check: POST /api/auth/[...nextauth]; POST /api/v1/community/posts/[ref]/view; POST /api/v1/deals/[slug]/share; POST /api/v1/deals/[slug]/view; POST /api/v1/mobile/auth/[provider]; POST /api/v1/mobile/auth/login.
+Access: Staff session (role/permission checked in the handler) 49; Public 36; Operator secret header 3; Provider signature 1; Public, member optional 9; Signed-in member (cookie or app token) 87; Public, member optional 7; Community moderator 2.
+Writes without an origin check: POST /api/auth/[...nextauth]; POST /api/v1/community/posts/[ref]/view; POST /api/v1/csp-report; POST /api/v1/deals/[slug]/share; POST /api/v1/deals/[slug]/view; POST /api/v1/mobile/auth/[provider]; POST /api/v1/mobile/auth/login.
 
 | Method | Route | Access | Origin check (writes) | Rate limit | Permissions seen | Source |
 |---|---|---|---|---|---|---|
@@ -119,6 +119,7 @@ Writes without an origin check: POST /api/auth/[...nextauth]; POST /api/v1/commu
 | POST | `/api/v1/community/posts` | Signed-in member (cookie or app token) | checked | no | - | `src/app/api/v1/community/posts/route.ts` |
 | GET | `/api/v1/community/profiles/[handle]` | Public, member optional | n/a | yes | - | `src/app/api/v1/community/profiles/[handle]/route.ts` |
 | POST | `/api/v1/community/reports` | Signed-in member (cookie or app token) | checked | no | - | `src/app/api/v1/community/reports/route.ts` |
+| POST | `/api/v1/csp-report` | Public | MISSING | yes | - | `src/app/api/v1/csp-report/route.ts` |
 | POST | `/api/v1/customer/[action]` | Public | checked | yes | - | `src/app/api/v1/customer/[action]/route.ts` |
 | GET | `/api/v1/customer/auth-options` | Public | n/a | no | - | `src/app/api/v1/customer/auth-options/route.ts` |
 | GET | `/api/v1/customer/badges` | Signed-in member (cookie or app token) | n/a | no | - | `src/app/api/v1/customer/badges/route.ts` |

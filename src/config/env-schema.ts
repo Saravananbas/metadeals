@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+// A malformed address must be a validation failure, not a thrown TypeError (which would hide which variable is wrong).
+const protocolOf = (value: string) => { try { return new URL(value).protocol; } catch { return ""; } };
 const urlWithProtocols = (protocols: string[]) => z.string().url().refine(
-  (value) => protocols.includes(new URL(value).protocol),
+  (value) => protocols.includes(protocolOf(value)),
   "Unsupported URL protocol",
 );
 
@@ -10,7 +12,7 @@ export const databaseEnvSchema = z.object({
   DATABASE_PROVIDER: z.enum(["postgresql", "mysql"]).optional(),
   DATABASE_SSL: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
 }).superRefine((value, context) => {
-  if (value.DATABASE_PROVIDER && value.DATABASE_PROVIDER !== (new URL(value.DATABASE_URL).protocol === "mysql:" ? "mysql" : "postgresql")) {
+  if (value.DATABASE_PROVIDER && value.DATABASE_PROVIDER !== (protocolOf(value.DATABASE_URL) === "mysql:" ? "mysql" : "postgresql")) {
     context.addIssue({
       code: "custom",
       path: ["DATABASE_PROVIDER"],

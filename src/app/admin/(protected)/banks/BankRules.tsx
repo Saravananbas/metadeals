@@ -114,8 +114,8 @@ export function BankRules({ banks, canManage }: { banks: Bank[]; canManage: bool
       </div>
 
       {form && (
-        <div role="dialog" aria-modal="true" aria-label={form.id ? "Edit offer" : "Add offer"} onClick={() => setForm(null)} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(20,12,40,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-          <form onSubmit={submit} onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, 100%)", maxHeight: "calc(100dvh - 24px)", overflowY: "auto", background: "var(--md-white)", borderRadius: 16, padding: 20, display: "grid", gap: 12, boxShadow: "0 20px 50px rgba(40,10,90,.35)" }}>
+        <div role="dialog" aria-modal="true" aria-label={form.id ? "Edit offer" : "Add offer"} onClick={() => setForm(null)} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "color-mix(in srgb, var(--md-purple-950) 55%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+          <form onSubmit={submit} onClick={(e) => e.stopPropagation()} style={{ width: "min(560px, 100%)", maxHeight: "calc(100dvh - 24px)", overflowY: "auto", background: "var(--md-white)", borderRadius: 16, padding: 20, display: "grid", gap: 12, boxShadow: "var(--md-shadow-popover)" }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>{form.id ? "Edit store offer" : "Add store offer"}</h2>
             {!form.id && <p style={{ margin: 0, fontSize: 12, color: "var(--md-neutral-600)" }}>A website can have several bank offers. After saving one, use Save and add another bank to add the next for the same website.</p>}
             <label className={styles.field}>Website

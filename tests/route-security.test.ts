@@ -30,6 +30,7 @@ const PUBLIC_POLICY: Array<[RegExp, string]> = [
   [/^GET \/(go\/\[dealId\]|d\/\[code\]|p\/\[code\])$/, "affiliate and short-link redirects"],
   [/^GET \/api\/v1\/community\/(feed|overview|discussions|announcements|communities|communities\/\[slug\]|profiles\/\[handle\]|posts\/\[ref\]|posts\/\[ref\]\/comments|mentions|images\/\[id\])$/, "public community reads, throttled"],
   [/^POST \/api\/v1\/community\/posts\/\[ref\]\/view$/, "anonymous view counter, throttled per address"],
+  [/^POST \/api\/v1\/csp-report$/, "browser CSP violation reports: no cookies or Origin; 8 KB cap, throttled, sanitized log line only"],
   [/^POST \/api\/v1\/customer\/\[action\]$/, "sign-up and account entry points: same-origin check, limits and lockout in src/server/customer/service.ts"],
   [/^POST \/api\/v1\/deals\/\[slug\]\/comments$/, "a signed-in member is required inside the handler (guests get 401); origin check and rate limit"],
   [/^GET \/api\/v1\/deals\/\[slug\]\/(notes|vote)$/, "public deal notes and vote counts"],
@@ -41,6 +42,7 @@ const ORIGIN_EXCEPTIONS: Array<[RegExp, string, RegExp, string]> = [
   [/^POST \/api\/auth\/\[\.\.\.nextauth\]$/, "src/server/customer/options.ts", /NEXTAUTH_SECRET/, "next-auth CSRF token"],
   [/^POST \/api\/v1\/(deals\/\[slug\]\/(view|share)|community\/posts\/\[ref\]\/view)$/, "src/server/community/config.ts", /throttleRead/, "anonymous counters with no session effect, throttled"],
   [/^POST \/api\/v1\/mobile\/auth\/(login|\[provider\])$/, "src/server/customer/service.ts", /bumpCustomerCounter\("login-ip:/, "native clients send no Origin and no cookies; limits in the service"],
+  [/^POST \/api\/v1\/csp-report$/, "src/app/api/v1/csp-report/route.ts", /throttleRead/, "browsers send CSP reports without cookies or Origin; throttled and size-limited"],
 ];
 
 /** Anonymous writes without a route-level limiter, and where the limit lives. */

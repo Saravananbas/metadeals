@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { bestOffer, indiaToday, offerHeadline, offerSavingMinor, scheduleActive, scheduleLabel, type BankOfferView } from "../src/features/deals/bank-offers";
 import { bankOfferSchema } from "../src/features/deals/validation";
-import { draftsToInput, newBankOfferDraft } from "../src/features/deals/components/BankOffersEditor";
+import { draftsToInput, newBankOfferDraft } from "../src/features/deals/bank-offer-drafts";
 
 const offer = (o: Partial<BankOfferView>): BankOfferView => ({ id: "1", bankId: "b", bankName: "HDFC Bank", bankLogoUrl: null, cardType: "CREDIT", discountType: "FLAT", flatMinor: 100_000, percent: null, capMinor: null, minOrderMinor: null, code: null, terms: null, validUntil: null, ...o });
 

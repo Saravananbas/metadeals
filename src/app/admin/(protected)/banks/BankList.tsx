@@ -125,8 +125,8 @@ export function BankList({ canManage }: { canManage: boolean }) {
           {banks && banks.length === 0 && <p className={styles.empty}>No banks yet. Add one with the Add bank button.</p>}
         </div>
       {adding && (
-        <div role="dialog" aria-modal="true" aria-label="Add bank" onClick={closeAdd} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "rgba(20,12,40,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
-          <form onSubmit={submitAdd} onClick={(e) => e.stopPropagation()} style={{ width: "min(440px, 100%)", background: "var(--md-white)", borderRadius: 16, padding: 20, display: "grid", gap: 14, boxShadow: "0 20px 50px rgba(40,10,90,.35)" }}>
+        <div role="dialog" aria-modal="true" aria-label="Add bank" onClick={closeAdd} style={{ position: "fixed", inset: 0, zIndex: 1000, background: "color-mix(in srgb, var(--md-purple-950) 55%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+          <form onSubmit={submitAdd} onClick={(e) => e.stopPropagation()} style={{ width: "min(440px, 100%)", background: "var(--md-white)", borderRadius: 16, padding: 20, display: "grid", gap: 14, boxShadow: "var(--md-shadow-popover)" }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>Add bank</h2>
             <label className={styles.field}>Bank name
               <input autoFocus required minLength={2} maxLength={80} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Federal Bank" />
