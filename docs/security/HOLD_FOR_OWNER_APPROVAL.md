@@ -17,6 +17,10 @@ Evidence labels: *local test* = automated test on this PC. *review* = a fresh re
 | 3 | C | Delete the Remote MySQL rules, last (section 9) | Hosting change; needs live Hostinger access |
 | 13 | C | Set `ADMIN_ALLOWED_IPS` in production once it exists, with a second trusted location (section 12) | Production configuration; lockout risk |
 | 15 | D | Choose account-deletion option A, B or C and the retention periods with your legal adviser (`DATA_RETENTION_AND_DELETION_PROPOSAL.md`) | Business and legal decision; affects customer data |
+| 16 | C | Review `sql/least-privilege-mariadb.sql` and `sql/rollback-least-privilege-mariadb.sql` (27 Nov). Run on staging first, switch `DATABASE_URL`, test, then production. Fastest rollback: put the old `DATABASE_URL` back. | Database permission change |
+| 17 | D | **The repository is public.** Decide what to do about: (a) the owner's personal email address hard-coded in `src/server/auth/service.ts` (`BOOTSTRAP_EMAIL_APPROVED`) and in tests, scripts, `reports/SECURITY-DECISIONS.md` and `.env.example`; (b) hosting identifiers in `docs/security/*` (database and database-user names, build ids, the owner's PC address in a Remote MySQL rule). None is a password, but together they tell an attacker which account to target. Options: make the repository private (simplest), or move the email to an environment variable and scrub the docs. History is not rewritten without your approval. | Visibility and history decisions |
+| 18 | C | Decide whether to try the nonce Content Security Policy in report-only mode on staging: set `CSP_NONCE_MODE=report-only`, browse every page, read the `csp_violation` log lines, fix, then approve enforcing. Note: it makes every page render per request (no cached HTML), which can slow the home page. | Behaviour and performance change |
+| 19 | C | Add the test step to `.github/workflows/ci.yml` (snippet in `PRODUCTION_SECURITY_CHECKLIST.md`) so the security tests gate every merge to `main`. | CI change on the release gate |
 
 Everything else is either finished (A) or only needs a staging deploy and the checks in `STAGING_DEPLOYMENT_CHECKLIST.md` (B).
 

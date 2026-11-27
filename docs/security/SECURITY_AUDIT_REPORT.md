@@ -52,3 +52,30 @@ See `RELEASE_GATE_EXECUTION_2026-11-13.md`: 7 Redis-dependent tests now pass (17
 
 ## Staging readiness run, 13 Nov 2026 (second pass)
 See `PRODUCTION_LAUNCH_TRACKER.md` (new 12-item list), `OWNER_APPROVAL_ITEMS_2026-11-13.md`, `../NATIVE_API_READINESS.md`. Summary: six migrations rehearsed locally (pass); staging backup, restore test and migration BLOCKED (stored staging credentials refused); secrets scan clean; full suite 228 tests, 227 pass, 1 skipped; production build, type check and lint pass; responsive emulation 360 to 1440 px clean. Recommendation: STAGING MIGRATION READY. Not production-ready.
+
+## Re-audit, 27 Nov 2026 (read-only audit, then the approved hardening pass on branch `security/hardening-2026-11`)
+Method: source reading, local checks, a pattern scan of all 101 commits, and read-only requests to the owner's own production and staging sites (headers, three admin API calls without sign-in, one preflight request). No exploit was run, no data was changed, no production or staging setting was touched. Not installed, so not run: Gitleaks, Semgrep, Trivy (installation awaits the owner's approval).
+
+**Result: no critical and no confirmed exploitable high-severity finding.** Production sends the enforced CSP, HSTS, frame denial, nosniff, referrer and permissions policies; `/.env` answers 403, source maps answer 404, admin APIs answer 401 without a session.
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| V1 | Medium | CSP still allows `'unsafe-inline'` scripts (enforced on production) | Nonce policy built, report-only, off by default; enforcing needs the owner |
+| V2 | Medium | Admin sign-in page reachable from an arbitrary address on production (`ADMIN_ALLOWED_IPS` empty or includes the tester) | Owner item 13; start-up warning added |
+| V3 | Medium | Database account probably has structure rights | SQL and rollback prepared (owner item 16) |
+| V4 | Medium | App-to-web session bridge minted 30-day sessions that sign-out could not end; no limiter | Fixed (24 hours, limiter, redirect helper) |
+| V5 | Medium | API inventory was 28 lines for 138 routes; no test checked route protection | Inventory regenerated; route tests added |
+| V6 | Medium | Public repository exposes the owner's email address and hosting identifiers (database and user names, build ids, an owner PC address) | Owner decision, item 17 (not changed) |
+| V7 | Low | Wildcard CORS and missing origin check on the guest-comment API | Fixed |
+| V8 | Low | Public readiness endpoint listed dependency status | Fixed (operator secret for details) |
+| V9 | Low | Comment route opened a Redis connection per request | Fixed (shared client, fails closed) |
+| V10 | Low | Anonymous deal view counter had no per-address limit | Fixed (120 per minute) |
+| V11 | Low | Environment was checked only on first use; a malformed URL hid the variable name | Fixed (start-up check, schema) |
+| V12 | Low | `.env.example` missed 38 variables | Fixed |
+| V13 | Low | CI runs no tests and no build, so no security test gates a merge | Owner item 19 (snippet ready) |
+| V14 | Low | Hard-coded owner email in `BOOTSTRAP_EMAIL_APPROVED` (first super administrator) | Owner decision, item 17; the bootstrap flow was not changed |
+| V15 | Low | `nodemailer` 7.0.13 advisories (SMTP command injection via `envelope.size` and the transport name) | Not reachable: only a fixed transport with `to`, `subject`, `text` is used (`src/server/customer/email.ts`). A fix needs a major upgrade that `next-auth` 4 does not accept; wait for a 7.x patch |
+| V16 | Low | `effect` and `@prisma/config` ReDoS advisory (build tooling); `npm audit` suggests a Prisma downgrade | Not applied; build-time only |
+| V17 | Info | `/api/health` is public (status ok only) | Accepted |
+
+Dependency audit (production dependencies): 6 high, 0 critical, 0 moderate, 0 low: `nodemailer`, `next-auth` and `@next-auth/prisma-adapter` (through nodemailer), `effect`, `@prisma/config` and `prisma` (through effect). CI fails only on critical.
