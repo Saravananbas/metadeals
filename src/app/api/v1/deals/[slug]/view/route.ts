@@ -3,12 +3,17 @@ import { cookies, headers } from "next/headers";
 import { getDatabase } from "@/server/db/client";
 import { publicWhere } from "@/server/deals/repository";
 import { listingSchema } from "@/features/deals/validation";
+import { throttleRead } from "@/server/community/config";
+import { clientIpFromHeaders } from "@/server/client-ip";
+import { CustomerError } from "@/server/customer/service";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   try {
+    // Anonymous counter: the 30-minute cookie stops a normal visitor counting twice, this stops a script that ignores cookies.
+    throttleRead(`deal-view:${clientIpFromHeaders(request.headers) ?? "unknown"}`, 120);
     const { slug } = await params;
     if (!slug) {
       return NextResponse.json({ ok: false, message: "Missing slug" }, { status: 400 });
@@ -58,6 +63,7 @@ export async function POST(
 
     return response;
   } catch (error) {
+    if (error instanceof CustomerError && error.status === 429) return NextResponse.json({ ok: false }, { status: 429 });
     console.error("Failed to increment deal view:", error);
     return NextResponse.json({ ok: false }, { status: 500 });
   }

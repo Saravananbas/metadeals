@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { isRedisConfigured } from "@/config/env";
 import { checkReadiness } from "@/features/health/service";
 import { databaseFailure } from "@/features/health/database-failure";
@@ -9,7 +10,15 @@ export const runtime = "nodejs";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+// The public answer is only ready / not ready. Which dependency is down is shown to operators who send the shared job secret (the same one as /api/health/network).
+const isOperator = (request: Request) => {
+  const expected = process.env.ANALYTICS_CRON_SECRET, given = request.headers.get("x-cron-secret");
+  if (!expected || expected.length < 24 || !given) return false;
+  const a = Buffer.from(given), b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+export async function GET(request: Request) {
   const requestId = crypto.randomUUID();
   const result = await checkReadiness({
     database: async () => {
@@ -32,7 +41,7 @@ export async function GET() {
   });
   if (!result.ready) logger.warn({ requestId, checks: result.checks }, "Readiness check failed");
   return Response.json(
-    { status: result.status, checks: result.checks, requestId },
+    isOperator(request) ? { status: result.status, checks: result.checks, requestId } : { status: result.status },
     { status: result.ready ? 200 : 503, headers: { "Cache-Control": "no-store", "X-Request-Id": requestId } },
   );
 }

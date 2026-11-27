@@ -1,10 +1,10 @@
-import Redis from "ioredis";
 import { z } from "zod";
 import { listingSchema } from "@/features/deals/validation";
-import { getAuthEnv, getRedisEnv, isRedisConfigured } from "@/config/env";
+import { getAuthEnv, isRedisConfigured } from "@/config/env";
+import { getSharedRedis } from "@/server/queue/security-store";
 import { getDatabase } from "@/server/db/client";
 import { hashRateLimitSubject } from "@/server/auth/crypto";
-import { readJson, RequestBodyError } from "@/server/auth/request";
+import { assertSameOrigin, readJson, RequestBodyError } from "@/server/auth/request";
 import { publicWhere } from "@/server/deals/repository";
 import { clientIpFromHeaders } from "@/server/client-ip";
 import { getServerSession } from "next-auth";
@@ -55,12 +55,8 @@ async function toDto(rows: Row[], viewer: string | null) {
   });
 }
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept",
-  "Cache-Control": "no-store",
-};
+// Same-origin only: the site and the app web view call this from our own pages, so no CORS headers are sent (a wildcard would let any site read the answers).
+const corsHeaders = { "Cache-Control": "no-store" };
 const inputSchema = z.object({
   authorName: z.string().trim().max(80).optional().default("Guest"),
   content: z.string().trim().min(1).max(1000),
@@ -77,10 +73,6 @@ async function findPublicDeal(slug: string) {
     where: { ...publicWhere(listingSchema.parse({})), OR: [{ slug }, { id: slug }] },
     select: { id: true },
   });
-}
-
-export async function OPTIONS() {
-  return new Response(null, { status: 204, headers: corsHeaders });
 }
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -103,6 +95,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 const memoryHits = new Map<string, { count: number; resetAt: number }>();
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  if (!assertSameOrigin(request)) return reply({ ok: false, error: { message: "Request origin could not be verified." } }, 403);
   try {
     const { slug } = await params;
     const multipart = request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data");
@@ -128,14 +121,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     const key = `public-comment:${hashRateLimitSubject(`${viewer}:${address.slice(0, 200)}`, AUTH_SESSION_SECRET)}`;
     let allowed = false;
     if (isRedisConfigured()) {
-      const redis = new Redis(getRedisEnv().REDIS_URL, { lazyConnect: true, maxRetriesPerRequest: 1, connectTimeout: 3000 });
       try {
-        await redis.connect();
+        const redis = getSharedRedis();
         const count = await redis.incr(key);
         if (count === 1) await redis.expire(key, 3600);
         allowed = count <= 30;
-      } finally {
-        redis.disconnect();
+      } catch {
+        // Fail closed: without the shared counter we cannot tell a flood from normal use.
+        return reply({ ok: false, error: { message: "Please try again in a moment." } }, 503);
       }
     } else {
       // shortcut: per-process counter resets on restart, fine for one Node instance.

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getDatabase } from "../src/server/db/client";
-import { GET, OPTIONS, POST } from "../src/app/api/v1/deals/[slug]/comments/route";
+import { GET, POST } from "../src/app/api/v1/deals/[slug]/comments/route";
 
 const databaseUrl = process.env.DATABASE_URL ?? "";
 const disposableDatabase = process.env.NODE_ENV === "test" &&
@@ -53,13 +53,17 @@ test("comments need a signed-in member, guests cannot post, and the public list 
     });
     dealId = deal.id;
 
-    const preflight = await OPTIONS();
-    assert.equal(preflight.status, 204);
-    assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+    // No cross-origin access: answers carry no CORS headers, and a post from another site is refused before anything else.
+    const foreign = await POST(new Request("http://localhost/api/comments", {
+      method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" },
+      body: JSON.stringify({ authorName: "Guest", content: "Cross-site post" }),
+    }), { params: Promise.resolve({ slug: deal.slug }) });
+    assert.equal(foreign.status, 403);
+    assert.equal(foreign.headers.get("access-control-allow-origin"), null);
 
     // Only signed-in members can comment: a guest is refused, with or without a picture.
     const refused = await POST(new Request("http://localhost/api/comments", {
-      method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": rateLimitSubject },
+      method: "POST", headers: { "content-type": "application/json", origin: "http://localhost", "x-forwarded-for": rateLimitSubject },
       body: JSON.stringify({ authorName: "Guest", content: "A guest tries to comment" }),
     }), { params: Promise.resolve({ slug: deal.slug }) });
     assert.equal(refused.status, 401);

@@ -33,7 +33,9 @@ async function withServer(port, overrides, run) {
   }
 }
 
-await withServer(3105, {}, async (base) => {
+const OPERATOR = "smoke-test-operator-secret-0123456789";
+const operator = { headers: { "x-cron-secret": OPERATOR } };
+await withServer(3105, { ANALYTICS_CRON_SECRET: OPERATOR }, async (base) => {
   const home = await fetch(base);
   assert.equal(home.status, 200);
   const html = await home.text();
@@ -58,7 +60,10 @@ await withServer(3105, {}, async (base) => {
   assert.equal(live.status, 200);
   assert.equal(live.headers.get("cache-control"), "no-store");
   assert.equal((await live.json()).status, "ok");
-  const ready = await fetch(`${base}/api/health/ready`);
+  const publicReady = await fetch(`${base}/api/health/ready`);
+  assert.equal(publicReady.status, 200);
+  assert.deepEqual(await publicReady.json(), { status: "ready" }, "The public readiness answer must not list dependencies");
+  const ready = await fetch(`${base}/api/health/ready`, operator);
   assert.equal(ready.status, 200);
   assert.deepEqual((await ready.json()).checks, { database: "up", redis: "up" });
   assert.equal((await fetch(`${base}/not-a-real-page`)).status, 404);
@@ -71,8 +76,9 @@ await withServer(3105, {}, async (base) => {
 await withServer(3106, {
   DATABASE_URL: "postgresql://test-only:never-a-real-secret@127.0.0.1:1/unavailable",
   REDIS_URL: "redis://127.0.0.1:1/0",
+  ANALYTICS_CRON_SECRET: OPERATOR,
 }, async (base) => {
-  const ready = await fetch(`${base}/api/health/ready`, { signal: AbortSignal.timeout(12000) });
+  const ready = await fetch(`${base}/api/health/ready`, { signal: AbortSignal.timeout(12000), ...operator });
   assert.equal(ready.status, 503);
   assert.equal(ready.headers.get("cache-control"), "no-store");
   assert.ok(ready.headers.get("x-request-id"));
