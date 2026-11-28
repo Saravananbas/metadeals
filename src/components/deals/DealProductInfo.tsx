@@ -86,6 +86,7 @@ export function DealProductInfo({
           About this item
         </h3>
         {descriptionHtml
+          // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- the HTML always passes through sanitizeRichHtml
           ? <div className={`${styles.productDescription} ${styles.richDescription}`} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(descriptionHtml) }} />
           : <p className={styles.productDescription}>{description || title}</p>}
       </div>

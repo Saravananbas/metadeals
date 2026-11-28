@@ -29,6 +29,7 @@ if (isWindows && !childEnvironment.PLAYWRIGHT_BROWSERS_PATH) {
 
 async function findExistingExtractor() {
   try {
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- local development health check on localhost, not a user-facing request
     const response = await fetch(extractorHealthUrl, { signal: AbortSignal.timeout(1_000) });
     if (!response.ok) return false;
     const body = await response.json();
@@ -48,6 +49,7 @@ async function waitForExtractor(child) {
     }
 
     try {
+      // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- local development health check on localhost, not a user-facing request
       const response = await fetch(extractorHealthUrl, { signal: AbortSignal.timeout(1_000) });
       if (response.ok) {
         const body = await response.json();

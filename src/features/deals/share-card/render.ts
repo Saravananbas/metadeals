@@ -14,10 +14,12 @@ import type { ShareDealData } from "./types";
 
 export type RenderedCard = { blob: Blob; width: number; height: number; imageUrl: string | null };
 
-export const CARD_VERSION = 11; // bump when the drawing changes, so cached cards are redrawn
+export const CARD_VERSION = 12; // bump when the drawing changes, so cached cards are redrawn
 const BASE_W = 1080;
 const PAD = 46;
-const C = { orange: "#FF8A1F", purple: "#5815C5", purple2: "#7C3AED", navy: "#1E1B4B", muted: "#6B7280", panel: "#EEE8FF", border: "#B79CF0", divider: "#D6D2E4", green: "#15803D", greenBg: "#CDF4D3", red: "#DC2626", white: "#FFFFFF" };
+/** Canvas cannot use var(); read the official brand tokens from the page's stylesheet when drawing. */
+const TOKENS = { orange: "--md-orange-400", orangeLight: "--md-orange-300", purple: "--md-purple-700", purple2: "--md-purple-500", navy: "--md-purple-950", muted: "--md-neutral-600", panel: "--md-purple-100", border: "--md-purple-300", divider: "--md-purple-200", green: "--md-green-700", greenBg: "--md-green-100", red: "--md-red-600", white: "--md-white" } as const;
+const C = new Proxy({} as Record<keyof typeof TOKENS, string>, { get: (_t, key: string) => getComputedStyle(document.documentElement).getPropertyValue(TOKENS[key as keyof typeof TOKENS]).trim() });
 
 type Ctx = CanvasRenderingContext2D;
 const roundRect = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
@@ -39,7 +41,7 @@ function drawLogo(ctx: Ctx, x: number, y: number, size: number) {
   ctx.save();
   ctx.strokeStyle = C.orange; ctx.lineWidth = 4; ctx.lineCap = "round";
   [[-14, 0.78, 12], [-10, 0.58, 18], [-14, 0.38, 12]].forEach(([dx, f, len]) => { ctx.beginPath(); ctx.moveTo(x + dx, y + size * f); ctx.lineTo(x + dx + len, y + size * f); ctx.stroke(); });
-  const g = ctx.createLinearGradient(x, y, x + size, y + size); g.addColorStop(0, "#FFB547"); g.addColorStop(0.45, C.orange); g.addColorStop(1, C.purple);
+  const g = ctx.createLinearGradient(x, y, x + size, y + size); g.addColorStop(0, C.orangeLight); g.addColorStop(0.45, C.orange); g.addColorStop(1, C.purple);
   ctx.fillStyle = g; roundRect(ctx, x, y, size, size, size * 0.26); ctx.fill();
   ctx.strokeStyle = C.white; ctx.lineWidth = size * 0.07; ctx.lineJoin = "round";
   const bx = x + size * 0.24, by = y + size * 0.36, bw = size * 0.52, bh = size * 0.42;

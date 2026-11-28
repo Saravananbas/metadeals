@@ -683,12 +683,12 @@ body.md-modal-open { overflow: hidden; }
 @media (max-width: 520px) { .benefit-app h2 { font-size: 14px; white-space: normal; } }
 
 /* New-deals notice: a small floating card in the middle of the screen (no dark backdrop, the page stays usable behind it). */
-.new-deals-toast { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--md-purple-900, #2a0f5c); color: var(--md-white); font-size: 14px; box-shadow: 0 12px 32px rgba(40, 10, 90, .35); animation: new-deals-in .35s ease-out; }
-.new-deals-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #ff8a1f; box-shadow: 0 0 0 0 rgba(255, 138, 31, .7); animation: new-deals-pulse 1.6s infinite; }
-.new-deals-show { min-height: 40px; padding: 0 18px; border: 0; border-radius: 12px; background: #ff8a1f; color: var(--md-white); font: inherit; font-weight: 800; cursor: pointer; }
+.new-deals-toast { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--md-purple-900); color: var(--md-white); font-size: 14px; box-shadow: 0 12px 32px color-mix(in srgb, var(--md-purple-900) 35%, transparent); animation: new-deals-in .35s ease-out; }
+.new-deals-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--md-orange-500); box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-orange-500) 70%, transparent); animation: new-deals-pulse 1.6s infinite; }
+.new-deals-show { min-height: 40px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--md-orange-500); color: var(--md-white); font: inherit; font-weight: 800; cursor: pointer; }
 .new-deals-close { width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--md-white); font-size: 20px; line-height: 1; cursor: pointer; opacity: .75; }
 @keyframes new-deals-in { from { opacity: 0; transform: translate(-50%, -40%); } to { opacity: 1; transform: translate(-50%, -50%); } }
-@keyframes new-deals-pulse { 70% { box-shadow: 0 0 0 10px rgba(255, 138, 31, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 138, 31, 0); } }
+@keyframes new-deals-pulse { 70% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--md-orange-500) 0%, transparent); } 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-orange-500) 0%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .new-deals-toast, .new-deals-dot { animation: none; } }
 
 /* Bank offer on a deal card (takes the coupon row when the deal has no coupon). */
@@ -700,7 +700,7 @@ body.md-modal-open { overflow: hidden; }
 .deal-row-coupon .deal-coupon-pill, .deal-row-coupon .deal-bank-pill { flex: 1 1 auto; min-width: 0; width: auto; }
 .deal-offer-more { flex: none; min-width: 34px; height: 28px; padding: 0 8px; border: 1px solid var(--md-purple-200); border-radius: 8px; background: var(--md-white); color: var(--md-purple-700); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
 .deal-offer-more:hover, .deal-offer-more[aria-expanded="true"] { background: var(--md-purple-50); }
-.offer-popover { max-height: 320px; overflow-y: auto; padding: 12px; border: 1px solid var(--md-purple-200); border-radius: 14px; background: var(--md-white); box-shadow: 0 14px 36px rgba(40, 10, 90, .25); font-size: 12px; color: var(--md-color-text); display: grid; gap: 10px; }
+.offer-popover { max-height: 320px; overflow-y: auto; padding: 12px; border: 1px solid var(--md-purple-200); border-radius: 14px; background: var(--md-white); box-shadow: 0 14px 36px color-mix(in srgb, var(--md-purple-900) 25%, transparent); font-size: 12px; color: var(--md-color-text); display: grid; gap: 10px; }
 .offer-popover-block { display: grid; gap: 6px; }
 .offer-popover-block > strong { display: flex; align-items: center; gap: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--md-neutral-600); }
 .offer-popover-coupon { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px dashed var(--md-purple-300); border-radius: 8px; background: var(--md-color-primary-subtle); }

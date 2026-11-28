@@ -78,7 +78,7 @@ export function encryptTotpSecret(secret: string, encryptionKey: string): string
   const key = Buffer.from(encryptionKey, "base64");
   if (key.length !== 32) throw new Error("AUTH_TOTP_ENCRYPTION_KEY must decode to 32 bytes");
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   const encrypted = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
   return [iv, cipher.getAuthTag(), encrypted].map((part) => part.toString("base64url")).join(".");
 }
@@ -88,8 +88,10 @@ export function decryptTotpSecret(value: string, encryptionKey: string): string 
   if (!encodedIv || !encodedTag || !encodedData || extra) throw new Error("Encrypted TOTP secret is malformed");
   const key = Buffer.from(encryptionKey, "base64");
   if (key.length !== 32) throw new Error("AUTH_TOTP_ENCRYPTION_KEY must decode to 32 bytes");
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(encodedIv, "base64url"));
-  decipher.setAuthTag(Buffer.from(encodedTag, "base64url"));
+  const tag = Buffer.from(encodedTag, "base64url");
+  if (tag.length !== 16) throw new Error("Encrypted TOTP secret is malformed");
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(encodedIv, "base64url"), { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(Buffer.from(encodedData, "base64url")), decipher.final()]).toString("utf8");
 }
 

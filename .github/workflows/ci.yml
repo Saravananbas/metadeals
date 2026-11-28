@@ -2,6 +2,9 @@ name: CI
 
 # The release pipeline: changes are pushed to `staging` (CI runs, Hostinger deploys staging.metadeals4u.in), tested there,
 # then promoted with a pull request from `staging` to `main`. `main` is production and only accepts a pull request whose CI run passed.
+# Branch protection (owner setting): require the checks "Typecheck, schema validation, and lint" and "CI gate".
+# "CI gate" fails when ANY job below fails, so adding it as the one required check covers every job, including future ones listed in its `needs`.
+# No secrets are used: the database and Redis are throw-away service containers with fixed local-only passwords; tools run with `contents: read`.
 on:
   push:
     branches: [main, staging]
@@ -14,6 +17,14 @@ permissions:
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # Actions are pinned to commit SHAs (tag shown in the comment). Tools are pinned to a version and verified against a SHA-256.
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  TRIVY_VERSION: "0.76.2"
+  TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+  SEMGREP_VERSION: "1.187.0"
 
 jobs:
   quality:
@@ -35,8 +46,8 @@ jobs:
           --health-timeout=5s
           --health-retries=10
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -81,6 +92,12 @@ jobs:
           DATABASE_PROVIDER: postgresql
           DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
           NODE_ENV: test
+      - name: Route security tests (every staff, moderator and member route refuses anonymous callers)
+        run: npm run test:routes
+        env:
+          DATABASE_PROVIDER: postgresql
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+          NODE_ENV: test
       - name: Production build
         run: npm run build
         env:
@@ -91,3 +108,106 @@ jobs:
         # docs/security/PRODUCTION_LAUNCH_TRACKER.md with the reason each is accepted for now.
         continue-on-error: true
         run: npm audit --audit-level=high
+
+  tests:
+    name: Full test suite (MariaDB and Redis)
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci_root_only
+          MARIADB_DATABASE: metadeals_test
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: ci_only_local
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      DATABASE_PROVIDER: mysql
+      DATABASE_URL: mysql://ci:ci_only_local@127.0.0.1:3306/metadeals_test
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Generate clients and migrate the disposable test database
+        run: |
+          npm run db:generate:all
+          npm run db:deploy
+      - name: Full test suite
+        run: npm run test:full
+
+  secret-scan:
+    name: Gitleaks (secrets, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Install Gitleaks (pinned, checksum verified)
+        run: |
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gl" && tar -xzf gitleaks.tgz -C "$RUNNER_TEMP/gl" gitleaks
+      - name: Scan every commit (matches are redacted in the log)
+        run: '"$RUNNER_TEMP/gl/gitleaks" git . --redact --no-banner --exit-code 1'
+
+  semgrep:
+    name: Semgrep (static analysis)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install Semgrep (pinned)
+        run: python3 -m pip install --user "semgrep==${SEMGREP_VERSION}"
+      - name: Scan source (any finding fails)
+        # npm-missing-minimum-release-age is excluded on purpose: it is a supply-chain hardening hint for .npmrc that npm here does not support yet.
+        # Individual false positives are suppressed in the code with a `nosemgrep` comment that states the reason.
+        run: >-
+          python3 -m semgrep scan --metrics=off --error --quiet
+          --config p/typescript --config p/nextjs --config p/owasp-top-ten --config p/secrets
+          --exclude-rule package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age
+          --exclude src/generated --exclude "*.sql" --exclude ".next*" --exclude node_modules
+
+  dependency-scan:
+    name: Trivy (dependencies and misconfiguration)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install Trivy (pinned, checksum verified)
+        run: |
+          curl -sSfL -o trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/trivy" && tar -xzf trivy.tgz -C "$RUNNER_TEMP/trivy" trivy
+      - name: Critical findings fail the build
+        run: '"$RUNNER_TEMP/trivy/trivy" fs . --scanners vuln,secret,misconfig --severity CRITICAL --exit-code 1 --skip-dirs node_modules,src/generated'
+      - name: High findings (report only, same policy as npm audit)
+        continue-on-error: true
+        run: '"$RUNNER_TEMP/trivy/trivy" fs . --scanners vuln --severity HIGH --exit-code 1 --skip-dirs node_modules,src/generated'
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [quality, tests, secret-scan, semgrep, dependency-scan]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every required job succeeded
+        run: |
+          echo "quality=${{ needs.quality.result }} tests=${{ needs.tests.result }} secret-scan=${{ needs.secret-scan.result }} semgrep=${{ needs.semgrep.result }} dependency-scan=${{ needs.dependency-scan.result }}"
+          [ "${{ needs.quality.result }}" = success ] && [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.secret-scan.result }}" = success ] && [ "${{ needs.semgrep.result }}" = success ] && [ "${{ needs.dependency-scan.result }}" = success ]
