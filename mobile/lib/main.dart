@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'auth.dart';
 import 'brand.dart';
 import 'onboarding.dart';
 import 'saved_store.dart';
-import 'screens.dart';
 import 'web_tab.dart';
 import 'widgets.dart';
 
@@ -62,7 +62,8 @@ class MetaDealsApp extends StatelessWidget {
       );
 }
 
-/// Logo and profile on top of every page; Home, Submit a Deal, Forum and New Post at the bottom.
+/// The whole app is the mobile website (its own header, search, bottom bar and pages), so the app and the phone browser look the same.
+/// Android's Back button goes back inside the site first, and only leaves the app from the first page.
 class Shell extends StatefulWidget {
   const Shell({super.key, required this.api, required this.saved});
   final Api api;
@@ -73,30 +74,16 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int _index = 0;
-  final _opened = <int>{0};
+  final _site = GlobalKey<WebBodyState>();
 
   @override
-  Widget build(BuildContext context) {
-    final tabs = <Widget Function()>[
-      () => HomeScreen(api: widget.api, saved: widget.saved),
-      () => const WebTab(path: '/post-deal'),
-      () => const WebTab(path: '/community'),
-      () => const WebTab(path: '/community/submit'),
-    ];
-    return Scaffold(
-      appBar: const BrandAppBar(),
-      body: IndexedStack(index: _index, children: [for (var i = 0; i < tabs.length; i++) _opened.contains(i) ? tabs[i]() : const SizedBox.shrink()]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() { _index = i; _opened.add(i); }),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.local_offer_outlined), selectedIcon: Icon(Icons.local_offer), label: 'Submit a Deal'),
-          NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'Forum'),
-          NavigationDestination(icon: Icon(Icons.edit_outlined), selectedIcon: Icon(Icons.edit), label: 'New Post'),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          if (await _site.currentState?.goBackIfPossible() ?? false) return;
+          SystemNavigator.pop();
+        },
+        child: Scaffold(body: SafeArea(child: WebBody(key: _site, path: '/'))),
+      );
 }

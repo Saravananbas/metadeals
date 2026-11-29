@@ -23,10 +23,10 @@ class WebBody extends StatefulWidget {
   final VoidCallback? onSignedIn;
 
   @override
-  State<WebBody> createState() => _WebBodyState();
+  State<WebBody> createState() => WebBodyState();
 }
 
-class _WebBodyState extends State<WebBody> with AutomaticKeepAliveClientMixin {
+class WebBodyState extends State<WebBody> with AutomaticKeepAliveClientMixin {
   late final WebViewController _controller;
   bool _loading = true;
 
